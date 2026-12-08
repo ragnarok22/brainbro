@@ -168,3 +168,50 @@ def test_manually_modified_note_is_not_overwritten(user):
     item.refresh_from_db()
     assert item.body == "User edited the note"
     assert Item.objects.filter(owner=user, collections=collection).count() == 1
+
+def test_scoped_browsing_read_only(user, other_user):
+    collection = Collection.objects.create(owner=user, name="Hermes browse")
+    other = Collection.objects.create(owner=user, name="Other collection")
+    foreign = Collection.objects.create(owner=other_user, name="Foreign collection")
+
+    def note(owner, destination, status=Item.Status.ORGANIZED):
+        item = Item.objects.create(
+            owner=owner, kind=Item.Kind.NOTE, status=status, body="x" * 5000
+        )
+        item.collections.add(destination)
+        return item
+
+    first = note(user, collection)
+    second = note(user, collection)
+    outside = note(user, other)
+    archived = note(user, collection, Item.Status.ARCHIVED)
+    foreign_note = note(other_user, foreign)
+    _, client = issue(user, collection)
+    scope = {"collection_id": str(collection.id)}
+    status = call(client, "memory_status", **scope)["result"]["structuredContent"]
+    assert status["features"] == ["browse", "detail", "stats"]
+    assert not status["writable"]
+    page = call(client, "memory_list", **scope, limit=1)["result"]["structuredContent"]
+    assert len(page["items"]) == 1
+    assert page["next_offset"] == 1
+    next_page = call(client, "memory_list", **scope, offset=1, limit=1)["result"][
+        "structuredContent"
+    ]
+    assert next_page["next_offset"] is None
+    ids = {page["items"][0]["id"], next_page["items"][0]["id"]}
+    assert ids == {str(first.id), str(second.id)}
+    result = call(client, "memory_detail", **scope, id=str(first.id))["result"][
+        "structuredContent"
+    ]
+    assert len(result["body"]) == 5000 and not result["truncated"]
+    assert len(page["items"][0]["body"]) == 2000
+    for item in (outside, archived, foreign_note):
+        assert call(client, "memory_detail", **scope, id=str(item.id))["result"][
+            "isError"
+        ]
+    stats = call(client, "memory_stats", **scope)["result"]["structuredContent"]
+    assert stats == {"organized_notes": 2}
+    for name in ("memory_list", "memory_stats"):
+        assert call(client, name, collection_id=str(other.id))["result"]["isError"]
+    assert "error" in call(client, "memory_list", **scope, limit=100)
+    assert "error" in call(client, "memory_apply", **add_payload(collection))

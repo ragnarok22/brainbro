@@ -374,3 +374,10 @@ python manage.py issue_memory_token USERNAME COLLECTION_UUID
 ```
 
 The command prints the secret once. Transfer it securely to the profile-owned Hermes configuration; do not paste it into chats, commit it or retain it in logs. The token can be revoked in the existing token list. It never grants REST, publishing, generic MCP tools or access outside the configured collection. Deleting the collection makes the credential unusable. Permissions default to read-only. The MCP contract exposes memory_status, memory_search (collection-filtered before ranking/limit), and optionally memory_apply (transactional operation IDs and receipts). Receipts contain no memory bodies and are retained until the collection is deleted. A dedicated collection is recommended: archive is not deletion, and mutations refuse exact matches that are published or shared into other collections. This initial contract is intended for a controlled integration test, not a stable public API.
+
+The optional scoped browsing extensions are advertised in the `features` array
+of `memory_status`: `browse` (`memory_list`, bounded offset/limit, ordered by
+updated time), `detail` (`memory_detail`, UUID and a bounded Markdown body),
+and `stats` (`memory_stats`, count of organized notes in the collection).
+All are read-only and enforce the same collection and owner scope before
+reading. Older contract-v1 clients can ignore the extra status field.

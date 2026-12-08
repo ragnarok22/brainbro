@@ -25,6 +25,15 @@ class Search(Scope):
     limit = serializers.IntegerField(min_value=1, max_value=10, default=5)
 
 
+class Browse(Scope):
+    offset = serializers.IntegerField(min_value=0, max_value=100000, default=0)
+    limit = serializers.IntegerField(min_value=1, max_value=20, default=10)
+
+
+class Detail(Scope):
+    id = serializers.UUIDField()
+
+
 class Apply(Scope):
     operation_id = serializers.UUIDField()
     action = serializers.ChoiceField(choices=["add", "replace", "remove"])
@@ -66,6 +75,7 @@ def status(token, data):
         "contract": 1,
         "collection_id": str(collection.id),
         "writable": writable(token),
+        "features": ["browse", "detail", "stats"],
     }
 
 
@@ -89,6 +99,39 @@ def search(token, data):
             for item in matches[: data["limit"]]
         ]
     }
+
+
+def browse(token, data):
+    collection = collection_for(token, data)
+    queryset = notes(token, collection).order_by("-updated_at", "id")
+    offset, limit = data["offset"], data["limit"]
+    page = list(queryset[offset : offset + limit + 1])
+    return {
+        "items": [
+            {"id": str(item.id), "title": item.title, "body": item.body[:2000]}
+            for item in page[:limit]
+        ],
+        "next_offset": offset + limit if len(page) > limit else None,
+    }
+
+
+def detail(token, data):
+    collection = collection_for(token, data)
+    item = notes(token, collection).filter(id=data["id"]).first()
+    if item is None:
+        raise tools.ToolError("Note is not available in the configured collection.")
+    # Match the maximum Markdown edit size; signal truncation for legacy data.
+    return {
+        "id": str(item.id),
+        "title": item.title,
+        "body": item.body[:100000],
+        "truncated": len(item.body) > 100000,
+    }
+
+
+def stats(token, data):
+    collection = collection_for(token, data)
+    return {"organized_notes": notes(token, collection).count()}
 
 
 def title(target, text):
@@ -203,6 +246,31 @@ CONTRACT = {
             "limit": {"type": "integer"},
         },
         ["collection_id", "query"],
+    ),
+    "memory_list": (
+        Browse,
+        browse,
+        True,
+        {
+            "collection_id": {"type": "string"},
+            "offset": {"type": "integer"},
+            "limit": {"type": "integer"},
+        },
+        ["collection_id"],
+    ),
+    "memory_detail": (
+        Detail,
+        detail,
+        True,
+        {"collection_id": {"type": "string"}, "id": {"type": "string"}},
+        ["collection_id", "id"],
+    ),
+    "memory_stats": (
+        Scope,
+        stats,
+        True,
+        {"collection_id": {"type": "string"}},
+        ["collection_id"],
     ),
     "memory_apply": (
         Apply,
