@@ -169,6 +169,7 @@ def test_manually_modified_note_is_not_overwritten(user):
     assert item.body == "User edited the note"
     assert Item.objects.filter(owner=user, collections=collection).count() == 1
 
+
 def test_scoped_browsing_read_only(user, other_user):
     collection = Collection.objects.create(owner=user, name="Hermes browse")
     other = Collection.objects.create(owner=user, name="Other collection")
