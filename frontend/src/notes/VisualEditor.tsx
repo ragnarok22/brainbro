@@ -186,6 +186,9 @@ export function VisualEditor({ initial, flushRef, live, firstLineIsTitle, onChan
           },
         },
       },
+      onCreate({ editor }) {
+        setEditor(editor)
+      },
       onUpdate() {
         dirty = true
         schedule()
@@ -265,7 +268,6 @@ export function VisualEditor({ initial, flushRef, live, firstLineIsTitle, onChan
       instance.on('selectionUpdate', moved)
       instance.on('focus', moved)
       instance.on('blur', flush)
-      setEditor(instance)
       instance.commands.focus('end', { scrollIntoView: false })
       schedule()
     } else {

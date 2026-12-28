@@ -437,16 +437,11 @@ function LiveNoteEditor({
   item: Item | null | undefined
   onUploadError: (message: string) => void
 }) {
-  // The outgoing editor writes its last frame in layout cleanup. Read the
-  // draft after that cleanup and before the live editor opens the document.
-  const [ready, setReady] = useState(!handover)
+  // Read the draft after its editor writes the last frame in layout cleanup.
+  // The visual editor already observes Y.Text and CodeMirror mounts next.
   useLayoutEffect(() => {
-    if (!ready && handover) {
-      live.setText(handover.body)
-      setReady(true)
-    }
-  }, [ready, live, handover])
-  if (!ready) return null
+    if (handover) live.setText(handover.body)
+  }, [live, handover])
   return (
     <PageEditor
       live={live}
