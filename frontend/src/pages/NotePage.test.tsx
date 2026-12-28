@@ -125,7 +125,8 @@ function setUp() {
 }
 
 function Location() {
-  return <output data-testid="location">{useLocation().pathname}</output>
+  const { pathname, state } = useLocation()
+  return <output data-testid="location" data-background={state?.background?.pathname}>{pathname}</output>
 }
 
 function renderAt(path: string) {
@@ -294,14 +295,16 @@ describe('NotePage', () => {
     await waitFor(() => expect(items).toHaveLength(1))
     const id = items[0].id
     await waitFor(() => expect(server.text(id)).toBe('Saved behind settings'))
-    expect(screen.getByTestId('location')).toHaveTextContent('/settings/profile')
+    const location = screen.getByTestId('location')
+    await waitFor(() => expect(location).toHaveAttribute('data-background', `/notes/${id}`))
+    expect(location).toHaveTextContent('/settings/profile')
     expect(name).toBeInTheDocument()
     expect(name).toHaveValue('Still editing')
 
     fireEvent.click(within(dialog).getByRole('link', { name: 'Appearance' }))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/settings/appearance'))
+    await waitFor(() => expect(location).toHaveTextContent('/settings/appearance'))
     fireEvent.keyDown(dialog, { key: 'Escape' })
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`/notes/${id}`))
+    await waitFor(() => expect(location).toHaveTextContent(`/notes/${id}`))
     expect((await editor()).state.doc.toString()).toBe('Saved behind settings')
     expect(captures).toHaveLength(1)
   })
