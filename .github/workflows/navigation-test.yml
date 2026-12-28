@@ -34,4 +34,6 @@ jobs:
           cp ../.github/navigation-test.mjs "$RUNNER_TEMP/browser/"
           node "$RUNNER_TEMP/browser/navigation-test.mjs" || (cat "$RUNNER_TEMP/vite.log"; exit 1)
       - run: npm run build
+        if: always()
       - run: npm test
+        if: always()

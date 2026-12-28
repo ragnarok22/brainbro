@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useMarkWelcomeSeen, useSession } from '../auth/session'
@@ -22,7 +22,7 @@ import { ShortcutsDialog } from '../ui/ShortcutsDialog'
 import { WhatsNew } from '../updates/WhatsNew'
 import { ViewerProvider } from '../viewer/ViewerProvider'
 import { AboutDialog } from './AboutDialog'
-import type { AccountDialog, DialogState } from './accountDialog'
+import { dialogState, type AccountDialog } from './accountDialog'
 import { TopBar } from './TopBar'
 
 type LayoutProps = { dialog: AccountDialog }
@@ -50,10 +50,6 @@ function AppLayoutContent({ dialog }: LayoutProps) {
   const tutorial = useTutorial()
   const queryClient = useQueryClient()
 
-  const openDialog = useCallback((path: string) => {
-    navigate(path, { state: { background: location, depth: 1 } satisfies DialogState })
-  }, [location, navigate])
-
   function closeDialog() {
     if (dialog?.state) navigate(-dialog.state.depth)
     else navigate('/', { replace: true })
@@ -64,8 +60,8 @@ function AppLayoutContent({ dialog }: LayoutProps) {
   useEffect(() => {
     if (!firstVisit.current) return
     firstVisit.current = false
-    openDialog('/getting-started')
-  }, [openDialog])
+    navigate('/getting-started', { state: dialogState(location) })
+  }, [location, navigate])
 
   // Browser Back dismisses a dialog just like Escape or the close button.
   const previous = useRef(dialog?.name)
@@ -107,16 +103,13 @@ function AppLayoutContent({ dialog }: LayoutProps) {
             {/* Phones show it in the tour pill's corner: one at a time. */}
             {!tutorial.minimized && <WhatsNew />}
             <TutorialGuide
-              onOpenAssistants={() => openDialog('/settings/assistants')}
+              onOpenAssistants={() => navigate('/settings/assistants', { state: dialogState(location) })}
               onCloseSettings={closeDialog}
             />
             <div className="flex h-full flex-col">
               <TopBar
                 onSearch={() => setSearching(true)}
                 onShortcuts={() => setShortcuts(true)}
-                onWelcome={() => openDialog('/getting-started')}
-                onSettings={() => openDialog('/settings/profile')}
-                onAbout={() => openDialog('/about')}
               />
               {/* Inbox, Archive and Deleted keep the scrollbar's space, so switching tabs doesn't shift them. */}
               <main className="min-h-0 min-w-0 flex-1 overflow-auto has-[.keep-gutter]:[scrollbar-gutter:stable]">

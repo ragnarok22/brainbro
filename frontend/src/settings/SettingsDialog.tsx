@@ -106,6 +106,12 @@ export function SettingsDialog({
   const pages = useMemo(() => shown.flatMap((group) => group.pages), [shown])
   const page = pages.find((page) => page.id === openId) ?? pages[0]
 
+  // Direct links and Back can select an off-screen tab on small screens.
+  const activeTab = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [page.id])
+
   const nextState = state && { ...state, depth: state.depth + 1 }
   function openPage(id: string) {
     if (id !== openId) navigate(`/settings/${id}`, { state: nextState })
@@ -157,6 +163,7 @@ export function SettingsDialog({
                   {group.pages.map(({ id, label, icon: Icon }) => (
                     <Link
                       key={id}
+                      ref={id === page.id ? activeTab : undefined}
                       to={`/settings/${id}`}
                       replace={id === page.id}
                       state={id === page.id ? state : nextState}

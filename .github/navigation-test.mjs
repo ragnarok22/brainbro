@@ -5,10 +5,11 @@ try {
   for (const width of [1280, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 850 }, reducedMotion:'reduce' })
     page.setDefaultTimeout(9000)
+    page.on('framenavigated',frame=>{if(frame===page.mainFrame()) console.log('location', frame.url())})
     const errors=[]
     page.on('pageerror',error=>{errors.push(error.message);console.log('page error:',error.message)})
     await page.route('**/api/**', route => {
-      const url = new URL(route.request().url).pathname
+      const url = new URL(route.request().url()).pathname
       const json = url.endsWith('/auth/session/') ?
         {authenticated:true,user:{id:1,username:'alex',email:'',is_staff:true},welcome_seen:true,has_sample_content:true,version:'1.4.0'} :
         url.endsWith('/items/note-titles/') ? [] : { count:0, next:null, previous:null, results:[] }

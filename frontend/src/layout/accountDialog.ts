@@ -4,6 +4,10 @@ import { useLocation, useMatch, type Location } from 'react-router'
 // search and hash) and how many entries Close should go back to reach it.
 export type DialogState = { background: Location; depth: number }
 
+export function dialogState(background: Location): DialogState {
+  return { background, depth: 1 }
+}
+
 export type AccountDialog = {
   name: 'settings' | 'about' | 'getting-started'
   page?: string
