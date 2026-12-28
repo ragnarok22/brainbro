@@ -67,12 +67,19 @@ function textChanges(before: string, after: string) {
   }
   const edits: ChangeSpec[] = []
   let at = start
-  for (const part of parts) {
-    // diffChars counts code points. Y.Text offsets are UTF-16 code units.
-    if (part.added) edits.push({ from: at, insert: part.value })
-    else {
-      if (part.removed) edits.push({ from: at, to: at + part.value.length })
-      at += part.value.length
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]
+    if (part.added) {
+      edits.push({ from: at, insert: part.value })
+      continue
+    }
+    // Keep a replacement together. Otherwise an insertion at its right
+    // boundary (e.g. punctuation from a peer) can split the new word.
+    const from = at
+    at += part.value.length // Y.Text uses UTF-16 offsets, diffChars counts code points.
+    if (part.removed) {
+      const insert = parts[i + 1]?.added ? parts[++i].value : ''
+      edits.push({ from, to: at, insert })
     }
   }
   return ChangeSet.of(edits, before.length, '\n')

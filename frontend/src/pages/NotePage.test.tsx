@@ -357,6 +357,8 @@ describe('Visual note editor', () => {
       fireEvent.keyDown(rich.view.dom, { key: 'z', ctrlKey: true })
       expect(rich.getMarkdown()).toBe('My Trip plan!')
       expect(server.text('n1')).toBe('My Trip plan!')
+      fireEvent.keyDown(rich.view.dom, { key: 'z', ctrlKey: true, shiftKey: true })
+      expect(server.text('n1')).toBe('My Trip map!')
     } finally {
       view.unmount()
       live.destroy()
