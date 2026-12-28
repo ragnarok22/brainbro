@@ -277,6 +277,35 @@ describe('NotePage', () => {
     expect(patches).toEqual([])
   })
 
+  it('keeps unsaved settings open when a new note finishes saving behind them', async () => {
+    let release!: () => void
+    captureGate = new Promise((resolve) => (release = resolve))
+    renderAt('/notes/new')
+    type(await editor(), 'Saved behind settings')
+    await waitFor(() => expect(captures).toHaveLength(1), { timeout: 3000 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Settings' })
+    const name = within(dialog).getByLabelText('Display name')
+    fireEvent.change(name, { target: { value: 'Still editing' } })
+
+    release()
+    await waitFor(() => expect(items).toHaveLength(1))
+    const id = items[0].id
+    await waitFor(() => expect(server.text(id)).toBe('Saved behind settings'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/settings/profile')
+    expect(name).toBeInTheDocument()
+    expect(name).toHaveValue('Still editing')
+
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Appearance' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/settings/appearance'))
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`/notes/${id}`))
+    expect((await editor()).state.doc.toString()).toBe('Saved behind settings')
+    expect(captures).toHaveLength(1)
+  })
+
   it('restores the draft of a new note after a reload', async () => {
     localStorage.setItem('brainbro:note-draft:new', JSON.stringify({ body: 'from before' }))
     renderAt('/notes/new')
