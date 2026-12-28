@@ -65,10 +65,11 @@ async function capture(name, theme, width, height) {
       const md = new Array(1000).fill(block).join('\n\n') + 'ab'
       if (md.length !== 200000) throw Error('Incorrect fixture length')
       dom.editor.commands.setContent(md, { contentType: 'markdown' })
-      dom.editor.commands.focus('end', { scrollInto: false })
+      dom.editor.commands.focus('end', { scrollIntoView: false })
     })
     await page.waitForFunction(() => window.live?.text.length === 200000)
     await page.evaluate(() => document.fonts.ready)
+    console.log('Fixture ready, 1000 paragraphs')
     const results = await surface.evaluate(async dom => {
       const editor = dom.editor
       const live = window.live
