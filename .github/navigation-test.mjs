@@ -66,6 +66,52 @@ try {
     await dialog.getByRole('button',{name:'Close',exact:true}).click()
     await page.waitForURL(base+'/')
     console.log(width,'pasted direct link closes to inbox OK')
+    // Hold the first save until the profile form has unsaved edits.
+    const id='188d6c4c-88b5-4214-a1fc-f4fff748205e'
+    const path='/notes/'+id
+    const item={id,kind:'note',status:'inbox',title:'',body:'Background capture',url:'',metadata:{},collections:[],
+      created_at:new Date().toISOString(),updated_at:new Date().toISOString(),version:'v1',public_slug:null}
+    let release, started, captures=0
+    const gate=new Promise(resolve=>release=resolve)
+    const saving=new Promise(resolve=>started=resolve)
+    await page.route('**/api/items/'+id+'/',route=>route.fulfill({json:item}))
+    await page.route('**/api/items/capture/',async route=>{
+      captures++
+      started()
+      await gate
+      await route.fulfill({status:201,json:item})
+    })
+    await page.goto(base+'/notes/new')
+    await page.locator('.cm-content').first().click()
+    await page.keyboard.type(item.body)
+    await Promise.race([saving, new Promise((_,reject)=>setTimeout(()=>reject(new Error('No capture')),8000))])
+    await open('Settings')
+    await check('/settings/profile','Profile')
+    const input=dialog.getByLabel('Display name',{exact:true})
+    await input.fill('Local draft')
+    release()
+    await page.waitForFunction(path=>history.state.usr?.background?.pathname===path,path)
+    assert.equal(page.url(),base+'/settings/profile')
+    assert.equal(await input.inputValue(),'Local draft')
+    console.log(width, 'save did not remove the form or discard edits')
+    await dialog.getByRole('link',{name:'Appearance',exact:true}).click()
+    await check('/settings/appearance','Appearance')
+    if (width === 390) await page.reload()
+    await check('/settings/appearance','Appearance')
+    await page.goBack()
+    await check('/settings/profile','Profile')
+    await page.goBack()
+    await page.waitForURL(base+path)
+    await dialog.waitFor({state:'detached'})
+    await page.goForward()
+    await check('/settings/profile','Profile')
+    await page.goForward()
+    await check('/settings/appearance','Appearance')
+    await dialog.getByRole('button',{name:'Close',exact:true}).click()
+    await page.waitForURL(base+path)
+    await dialog.waitFor({state:'detached'})
+    assert.equal(captures,1)
+    console.log(width, 'Back, Forward and Close after first capture returned to the saved note OK')
     assert.deepEqual(errors,[])
     await page.close()
   }

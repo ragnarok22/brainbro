@@ -21,5 +21,19 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Reproduce the background save race
-        run: npm test -- src/pages/NotePage.test.tsx -t "keeps unsaved settings open"
+      - run: npm run lint && npm run typecheck
+      - name: Navigation tests
+        if: always()
+        run: npm test -- src/App.test.tsx src/pages/NotePage.test.tsx src/settings/SettingsDialog.test.tsx src/onboarding/WelcomeDialog.test.tsx src/onboarding/TutorialGuide.test.tsx src/updates/updates.test.tsx
+      - name: Chrome reloads and history
+        if: always()
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund playwright-core@1.56.1
+          npm run dev -- --host 127.0.0.1 --port 5198 --strictPort > "$RUNNER_TEMP/vite.log" 2>&1 &
+          for i in {1..40}; do curl -fsS http://127.0.0.1:5198/ >/dev/null && break; sleep 1; done
+          cp ../.github/navigation-test.mjs "$RUNNER_TEMP/browser/"
+          node "$RUNNER_TEMP/browser/navigation-test.mjs" || (cat "$RUNNER_TEMP/vite.log"; exit 1)
+      - run: npm run build
+        if: always()
+      - run: npm test
+        if: always()
