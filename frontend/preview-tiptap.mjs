@@ -6,7 +6,10 @@ import { createServer } from 'vite'
 
 const require = createRequire(process.env.RUNNER_TEMP + '/screenshot-tools/package.json')
 const { chromium } = require('playwright-core')
-const server = await createServer({ server: { host: '127.0.0.1', port: 5173, hmr: false } })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5173, hmr: false },
+  optimizeDeps: { include: ['lib0/decoding', 'lib0/encoding', 'y-protocols/awareness', 'y-protocols/sync'] },
+})
 await server.listen()
 const origin = server.resolvedUrls.local[0]
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -54,6 +57,7 @@ async function capture(name, theme, width, height, state) {
       authenticated: true, user: { id: 1, username: 'demo', email: '', is_staff: false },
       language: 'es', theme, welcome_seen: true, tutorial: { started: false, done: [], closed: true },
     }})
+    if (path === '/api/items/note-titles/') return route.fulfill({json: []})
     if (path === '/api/items/' + id + '/') return route.fulfill({json: item})
     return route.fulfill({json: {count: 0, next: null, previous: null, results: []}})
   })
