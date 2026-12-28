@@ -39,3 +39,9 @@ jobs:
           npm run lint
           npm run typecheck
           npm test -- src/pages/NotePage.test.tsx src/notes/visualMarkdown.test.ts src/notes/live.test.ts
+      - name: Validate keyboard, pointer, touch and undo in Chromium
+        if: always()
+        run: |
+          git restore --source=HEAD -- src
+          cp ../.github/tiptap-419-smoke.mjs verify-editor.mjs
+          node verify-editor.mjs
