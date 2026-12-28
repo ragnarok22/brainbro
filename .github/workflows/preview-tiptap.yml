@@ -1,0 +1,59 @@
+name: Tiptap screenshots for PR 4
+on:
+  push:
+    branches: [preview/tiptap-pr-4]
+    paths:
+      - .github/workflows/preview-tiptap.yml
+      - frontend/preview-tiptap.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    if: github.repository == 'ragnarok22/brainbro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npm install --prefix "$RUNNER_TEMP/screenshot-tools" --ignore-scripts --no-audit --no-fund playwright-core@1.60.0
+      - run: node preview-tiptap.mjs
+        working-directory: frontend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tiptap-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 3
+
+  save:
+    needs: screenshots
+    if: github.repository == 'ragnarok22/brainbro' && github.ref == 'refs/heads/preview/tiptap-pr-4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tiptap-screenshots
+          path: screenshots
+      - name: Keep screenshots on the preview branch only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --force -- screenshots/brainbro-*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "docs(frontend): capture the Tiptap note editor in Chromium"
+            git push origin HEAD:refs/heads/preview/tiptap-pr-4
+          fi
