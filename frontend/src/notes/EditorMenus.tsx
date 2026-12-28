@@ -153,14 +153,18 @@ export function BlockMenu({ editor, items = BLOCKS, insert, dismiss }: BlockMenu
   function choose(item: Action) {
     const { $from, to } = editor.state.selection
     // The + menu never writes a temporary slash or an empty block on cancel.
-    const chain = editor.chain().focus()
+    const chain = editor.chain()
     if (insert) {
       chain.insertContentAt(insert.after, { type: 'paragraph' }).setTextSelection(insert.after + 1)
     } else {
-      chain.deleteRange({ from: $from.start(), to })
+      chain.focus().deleteRange({ from: $from.start(), to })
     }
     item.run(chain).run()
-    if (insert) dismiss()
+    if (insert) {
+      // Keep focus inside the tap gesture. A deferred focus can lose the first keystrokes.
+      editor.view.focus()
+      dismiss()
+    }
   }
 
   useLayoutEffect(() => {

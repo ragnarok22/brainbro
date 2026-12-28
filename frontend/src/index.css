@@ -609,6 +609,9 @@ h3 {
       @apply grid size-8 shrink-0 place-items-center rounded-md transition-colors md:h-7 md:w-6;
       @apply hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100;
       @apply aria-expanded:bg-accent-100 aria-expanded:text-accent-700 dark:aria-expanded:bg-accent-500/20 dark:aria-expanded:text-accent-300;
+      &[data-dragging] {
+        @apply bg-accent-100 text-accent-700 dark:bg-accent-500/20 dark:text-accent-300;
+      }
       @apply disabled:pointer-events-none disabled:opacity-30;
     }
     &:not(:focus-within, [data-visible]) {

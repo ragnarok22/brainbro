@@ -162,7 +162,6 @@ async function capture(name, theme, width, height, state) {
       await page.mouse.up()
       const md = await getMd()
       assert.equal(md, trip.split('\n\n').toSpliced(6,1).toSpliced(4,0,trip.split('\n\n')[6]).join('\n\n'))
-      await surface.click()
       await page.keyboard.press('Control+z')
       await waitForFrames()
       assert.equal(await getMd(), trip)

@@ -183,6 +183,7 @@ export function BlockControls({ editor }: { editor: Editor }) {
         <button
           type="button"
           className="touch-none cursor-grab active:cursor-grabbing"
+          data-dragging={line !== null ? '' : undefined}
           title={t('editor.moveBlock')}
           aria-label={t('editor.moveBlock')}
           aria-expanded={menu === 'move'}
@@ -193,8 +194,10 @@ export function BlockControls({ editor }: { editor: Editor }) {
             const state = drag.current
             cancel()
             if (!state) return
-            if (state.target) moveBlock(editor, active, state.target.pos)
-            else if (Math.abs(event.clientY - state.startY) < 4) setMenu(menu === 'move' ? null : 'move')
+            if (state.target) {
+              moveBlock(editor, active, state.target.pos)
+              view.focus()
+            } else if (Math.abs(event.clientY - state.startY) < 4) setMenu(menu === 'move' ? null : 'move')
           }}
           onLostPointerCapture={cancel}
           onKeyDown={(event) => {
@@ -233,7 +236,7 @@ export function BlockControls({ editor }: { editor: Editor }) {
       </div>
       {line !== null && (
         <div
-          className="pointer-events-none absolute inset-x-0 h-0.5 rounded bg-accent-500"
+          className="pointer-events-none absolute inset-x-0 h-0.5 rounded bg-accent-500 before:absolute before:-top-0.5 before:-left-0.5 before:size-1.5 before:rounded-full before:bg-accent-500"
           style={{ top: line }}
         />
       )}
