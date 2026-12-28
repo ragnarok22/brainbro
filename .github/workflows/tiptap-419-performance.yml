@@ -1,0 +1,41 @@
+name: Tiptap performance for PR 419
+on:
+  push:
+    branches: [preview/tiptap-419-performance]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'ragnarok22/brainbro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --prefix "$RUNNER_TEMP/screenshot-tools" --ignore-scripts --no-audit --no-fund playwright-core@1.60.0
+      - name: Measure candidate
+        run: node time-editor.mjs
+      - name: Measure original in the same environment
+        if: always()
+        run: |
+          git restore --source=a804247163cbb1ac30e6a4d6af80d78c55c98102 -- src
+          node time-editor.mjs
+          git restore --source=HEAD -- src
+      - name: Verify candidate
+        if: always()
+        run: |
+          git restore --source=HEAD -- src
+          npm run lint
+          npm run typecheck
+          npm test -- src/pages/NotePage.test.tsx src/notes/visualMarkdown.test.ts src/notes/live.test.ts
