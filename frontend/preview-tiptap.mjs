@@ -75,20 +75,43 @@ async function capture(name, theme, width, height, state) {
     await surface.evaluate((dom, md) => {
       dom.editor.commands.setContent(md, { contentType: 'markdown' })
       dom.editor.commands.focus('end', { scrollIntoView: false })
-    }, state === 'menu' ? intro.join('\n\n') : trip)
+    }, trip)
     await page.evaluate(() => document.fonts.ready)
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.locator('main').evaluate(el => { el.scrollTop = 0 })
+    const firstHeading = surface.getByText('Sábado por la mañana', {exact:true})
+    const introBlock = surface.getByText('Dos días', {exact:false}).first()
+    const quote = surface.locator('blockquote')
+    const add = page.getByRole('button', {name:'Añadir bloque debajo'})
+    const grip = page.getByRole('button', {name:/Arrastra para mover/})
+    const menu = page.getByRole('listbox', {name:'Bloques básicos'})
+    const getMd = () => surface.evaluate(dom => dom.editor.getMarkdown())
+    const waitForFrames = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    assert.equal(await surface.getByRole('checkbox').count(), 4)
+    assert.equal(await firstHeading.evaluate(el=>getComputedStyle(el).fontWeight), '600')
+    assert.ok(await surface.evaluate(dom=>dom.scrollWidth <= dom.clientWidth))
+    if (state === 'drag') await page.waitForTimeout(550)
     if (state === 'menu') {
-      await page.keyboard.press('Enter')
-      await page.keyboard.type('/')
-      const menu = page.getByRole('listbox', {name:'Bloques básicos'})
+      await introBlock.hover()
+      await add.click()
       await menu.waitFor()
       assert.equal(await menu.getByRole('option').count(), 10)
+      await page.keyboard.press('Escape')
+      await menu.waitFor({state:'hidden'})
+      assert.equal(await getMd(),trip)
+      await add.click()
+      await menu.waitFor()
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('ArrowDown')
       await menu.getByRole('option', {name:'Encabezado 2', selected:true}).waitFor()
+    } else if (state === 'drag') {
+      await quote.hover()
+      await grip.hover()
+      const destination = await surface.getByText('Qué llevar', {exact:true}).boundingBox()
+      await page.mouse.down()
+      await page.mouse.move(destination.x+60,destination.y-8,{steps:18})
+      await page.locator('.pointer-events-none.absolute.bg-accent-500').waitFor({timeout:3000})
     } else {
-      assert.equal(await surface.getByRole('checkbox').count(), 4)
       if (state === 'format') {
         await surface.evaluate(dom => {
           const e = dom.editor
@@ -111,14 +134,48 @@ async function capture(name, theme, width, height, state) {
     await page.evaluate(() => document.fonts.ready)
     await page.waitForFunction(() => [...document.querySelectorAll('.popover')].every(
       el => getComputedStyle(el).visibility === 'visible' && el.getBoundingClientRect().width > 0))
-    await page.mouse.move(1, 1)
+    if (state === 'note') {
+      if (width > 600) {
+        await firstHeading.hover()
+        await grip.hover()
+      } else {
+        await firstHeading.tap()
+        await page.mouse.move(1,1)
+      }
+      assert.ok(await grip.isEnabled())
+      assert.equal(await grip.evaluate(el=>getComputedStyle(el.parentElement).opacity),'1')
+    }
+    if (state === 'format') await page.mouse.move(1, 1)
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
-    console.log(name, await surface.innerText(), 'errors', errors)
+    console.log(name, 'errors', errors)
     assert.equal(errors.length, 0)
-    const path = '../screenshots/brainbro-' + name + '.png'
+    const path = '../screenshots/brainbro-v2-' + name + '.png'
     await page.screenshot({ path, animations: 'disabled', caret: 'hide' })
     const png = await readFile(path)
     console.log(path, png.length, png.readUInt32BE(16), png.readUInt32BE(20))
+    if (state === 'menu') {
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('Planes')
+      assert.equal(await getMd(), trip.replace('## Sábado','## Planes\n\n## Sábado'))
+      console.log('Add and cancel validated')
+    } else if (state === 'drag') {
+      await page.mouse.up()
+      const md = await getMd()
+      assert.equal(md, trip.split('\n\n').toSpliced(6,1).toSpliced(4,0,trip.split('\n\n')[6]).join('\n\n'))
+      await surface.click()
+      await page.keyboard.press('Control+z')
+      await waitForFrames()
+      assert.equal(await getMd(), trip)
+      console.log('Pointer drag, task list integrity and undo validated')
+    } else if (width < 600) {
+      await add.tap()
+      await menu.waitFor()
+      await menu.getByRole('option', {name:'Texto',exact:true}).tap()
+      await page.keyboard.type('Caminar')
+      assert.equal(await getMd(), trip.replace('Salir temprano','Caminar\n\nSalir temprano'))
+      console.log('Mobile tap to insert validated')
+    }
+    assert.deepEqual(errors,[])
   } catch (error) {
     console.error(name, errors, (await page.locator('body').innerText()).slice(0, 1600))
     throw error
@@ -132,6 +189,7 @@ try {
   await capture('bloques', 'light', 1080, 800, 'menu')
   await capture('formato', 'dark', 1080, 760, 'format')
   await capture('movil', 'dark', 412, 880, 'note')
+  await capture('arrastre', 'dark', 1080, 760, 'drag')
 } finally {
   await browser.close()
   await server.close()
